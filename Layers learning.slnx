@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Layers learning/Layers learning.vcxproj" Id="83b69246-80dd-4c2f-ac0c-57183a10a38b" />
+</Solution>
