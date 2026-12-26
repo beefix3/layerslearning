@@ -134,7 +134,7 @@ void SaveLayers(const std::vector<Layer>& layers) {
 
 	 std::vector<std::vector<double>> deltas;
 	 deltas.resize(layers.size());
-
+	 
 	 for (int i = 0; i < (int)layers.size(); i++) {
 		 deltas[i].resize(layers[i].quantity_outputs);
 	 }
@@ -190,6 +190,7 @@ int main() {
 	std::vector<Layer> layers;
 	std::vector<std::vector<double>> activations;
 	std::vector<double> target;
+	target.resize(2);
 
 	FILE* file = fopen("./model/LayerInfo.txt", "r");
 	if (file == NULL) {
@@ -220,10 +221,10 @@ int main() {
 		if (choice == 1) {
 			printf("\n-> Inference tab\n");
 
-			double x = 10, y = 10;
-			double gx = 17, gy = 15;
+			double x = rand() % 20, y = rand() % 20;
+			double gx = rand() % 20, gy = rand() % 20;
 
-			while (true) {
+			for (int i = 0; i < 20; i ++) {
 				double dx = gx - x, dy = gy - y;
 				double len = sqrt(dx * dx + dy * dy);
 				if (len < 0.5) { printf("Reached!\n"); break; }
@@ -238,8 +239,8 @@ int main() {
 
 				double vx = activations[layers.size()][0];
 				double vy = activations[layers.size()][1];
-				x += vx * 0.5;
-				y += vy * 0.5;
+				x += vx;
+				y += vy;
 
 				Render(x, y, gx, gy);
 				Sleep(500);
@@ -251,18 +252,45 @@ int main() {
 		else if (choice == 2) {
 			printf("-> Training tab\n");
 			printf("How many generations * 500?\n");
-			printf("Training...\n");
 			int n;
 			scanf("%d", &n);
 			n *= 500;
 
 			int O = 0;
-
+			printf("Training...\n");
 			while (O < n) {
-				std::vector<int> inputs{ rand() % 2 , rand() % 2 };
-				for (int i = 0; i < inputs.size(); i++) {
-					activations[0][i] = (double)inputs[i];
+				std::vector<int> goal { rand() % 20 , rand() % 20 };
+				std::vector<int> pos { rand() % 20 , rand() % 20 };
+				
+				activations[0][0] = (double)pos[0] / 20.0;
+				activations[0][1] = (double)pos[1] / 20.0;
+				activations[0][2] = (double)goal[0] / 20.0;
+				activations[0][3] = (double)goal[1] / 20.0;
+
+				if (pos[0] < goal[0]) {
+					target[0] = (1.0);
 				}
+				else if (pos[0] == goal[0])
+				{
+					target[0] = (0.0);
+				}
+				else
+				{
+					target[0] = (-1.0);
+				}
+
+				if (pos[1] < goal[1]) {
+					target[1] = (1.0);
+				}
+				else if (pos[1] == goal[1])
+				{
+					target[1] = (0.0);
+				}
+				else
+				{
+					target[1] = (-1.0);
+				}
+
 				Work(layers, activations);
 				Learning(layers, activations, target, lr);
 
