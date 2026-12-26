@@ -4,6 +4,7 @@
 #include <vector>
 #include <cmath>
 #include <ctime>
+#include <windows.h>
 
 struct Layer
 {
@@ -118,14 +119,18 @@ void SaveLayers(const std::vector<Layer>& layers) {
 			for (int k = 0; k < layers[i].quantity_inputs; k++) {
 				sum += layers[i].weights[j][k] * activations[i][k];
 			}
-			activations[i + 1][j] = 1.0 / (1.0 + exp(-sum));
+			if (i == (int)layers.size() - 1)
+			{
+				activations[i + 1][j] = tanh(sum);
+			}
+			else {
+				activations[i + 1][j] = 1.0 / (1.0 + exp(-sum));
+			}
 		}
 	}
 }
 
- void Learning(std::vector<Layer>& layers, const std::vector<std::vector<double>>& activations, const std::vector<int>& inputs) {
-	 int correct = (inputs[0] == inputs[1]) ? 0 : 1;
-	 double lr = 0.5;
+ void Learning(std::vector<Layer>& layers, const std::vector<std::vector<double>>& activations, const std::vector<double>& target, double lr) {
 
 	 std::vector<std::vector<double>> deltas;
 	 deltas.resize(layers.size());
@@ -133,8 +138,10 @@ void SaveLayers(const std::vector<Layer>& layers) {
 	 for (int i = 0; i < (int)layers.size(); i++) {
 		 deltas[i].resize(layers[i].quantity_outputs);
 	 }
-
-	 deltas[layers.size() - 1][0] = (correct - activations[layers.size()][0]) * activations[layers.size()][0] * (1 - activations[layers.size()][0]);
+	 for(int i = 0; i < layers.back().quantity_outputs; i++)
+	 {
+		 deltas[layers.size() - 1][i] = (target[i] - activations[layers.size()][i]) * (1 - (activations[layers.size()][i] * activations[layers.size()][i]));
+	 }
 
 	 for (int i = (int)layers.size() - 2; i >= 0; i--) {
 		 for (int j = 0; j < layers[i].quantity_outputs; j++) {
@@ -163,10 +170,26 @@ void SaveLayers(const std::vector<Layer>& layers) {
 	 }
  }
 
+ void Render(double x, double y, double gx, double gy) {
+	 printf("\033[2J\033[H");
+	 for (int row = 0; row < 20; row++) {
+		 for (int col = 0; col < 20; col++) {
+			 int ax = (int)x, ay = (int)y;
+			 int gxi = (int)gx, gyi = (int)gy;
+			 if (col == ax && row == ay)      printf("A");
+			 else if (col == gxi && row == gyi) printf("G");
+			 else                              printf(".");
+		 }
+		 printf("\n");
+	 }
+ }
+
 int main() {
 	srand(time(NULL));
+	double lr = 0.5;
 	std::vector<Layer> layers;
 	std::vector<std::vector<double>> activations;
+	std::vector<double> target;
 
 	FILE* file = fopen("./model/LayerInfo.txt", "r");
 	if (file == NULL) {
@@ -196,33 +219,34 @@ int main() {
 
 		if (choice == 1) {
 			printf("\n-> Inference tab\n");
-			int inf1 = -1, inf2 = -1;
+
+			double x = 10, y = 10;
+			double gx = 17, gy = 15;
+
 			while (true) {
-				printf("Enter two 1 or 0 separated by a space (2 - exit): ");
-				scanf("%d", &inf1);
-				if (inf1 == 2) break;
-				else if (inf1 == 1 || inf1 == 0)
-				{
-					activations[0][0] = inf1;
-					scanf("%d", &inf2);
-					if (inf2 == 1 || inf2 == 0) {
-						activations[0][1] = inf2;
-						Work(layers, activations);
-						int pred = (activations[layers.size()][0] > 0.5) ? 1 : 0;
-						
-						printf("output raw: %lf, pred: %d\n", activations[layers.size()][0], pred);
-					}
-					else if(inf2 == 2) break;
-					else {
-						printf("wrong input\n");
-					}
-				}
-				else {
-					printf("wrong input\n");
-				}
+				double dx = gx - x, dy = gy - y;
+				double len = sqrt(dx * dx + dy * dy);
+				if (len < 0.5) { printf("Reached!\n"); break; }
+
+				// вход: позиция и цель (нормализованные)
+				activations[0][0] = x / 20.0;
+				activations[0][1] = y / 20.0;
+				activations[0][2] = gx / 20.0;
+				activations[0][3] = gy / 20.0;
+
+				Work(layers, activations);
+
+				double vx = activations[layers.size()][0];
+				double vy = activations[layers.size()][1];
+				x += vx * 0.5;
+				y += vy * 0.5;
+
+				Render(x, y, gx, gy);
+				Sleep(500);
+			}
 				
 
-			}
+			
 		}
 		else if (choice == 2) {
 			printf("-> Training tab\n");
@@ -240,7 +264,7 @@ int main() {
 					activations[0][i] = (double)inputs[i];
 				}
 				Work(layers, activations);
-				Learning(layers, activations, inputs);
+				Learning(layers, activations, target, lr);
 
 				O++;
 
